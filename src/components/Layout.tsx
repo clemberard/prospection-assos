@@ -1,0 +1,141 @@
+import { NavLink, Outlet } from 'react-router-dom';
+import { useCrm } from '../store/CrmContext';
+import { bucketTasks } from '../domain/crm';
+import { relativeDay } from '../lib/dates';
+import { Avatar, cx } from './ui';
+import { IconAlert, IconBell, IconBuilding, IconCloud, IconCloudOff, IconColumns, IconHome, IconRefresh, IconSettings } from './Icons';
+import type { ComponentType, SVGProps } from 'react';
+
+interface NavItem {
+  to: string;
+  label: string;
+  short?: string;
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
+  end?: boolean;
+}
+
+const NAV: NavItem[] = [
+  { to: '/', label: 'Aujourd’hui', icon: IconHome, end: true },
+  { to: '/associations', label: 'Associations', short: 'Assos', icon: IconBuilding },
+  { to: '/pipeline', label: 'Pipeline', icon: IconColumns },
+  { to: '/relances', label: 'Relances', icon: IconBell },
+  { to: '/reglages', label: 'Réglages', icon: IconSettings },
+];
+
+export function SyncBadge({ compact = false }: { compact?: boolean }) {
+  const { status, store } = useCrm();
+  const map = {
+    idle: { icon: IconCloud, text: 'Enregistré', cls: 'text-slate-500' },
+    syncing: { icon: IconRefresh, text: 'Envoi…', cls: 'text-sky-600 [&_svg]:animate-spin' },
+    offline: { icon: IconCloudOff, text: `Hors ligne${status.pending ? ` · ${status.pending} en attente` : ''}`, cls: 'text-amber-600' },
+    error: { icon: IconAlert, text: status.locked ? 'Verrouillé' : 'Erreur de synchro', cls: 'text-rose-600' },
+  } as const;
+  const s = status.pending && status.state === 'idle' ? { ...map.syncing, text: `${status.pending} à envoyer` } : map[status.state];
+  const Icon = s.icon;
+  const title = [status.error, status.lastSync && `Dernière synchro : ${relativeDay(status.lastSync)} à ${new Date(status.lastSync).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`]
+    .filter(Boolean)
+    .join('\n');
+  return (
+    <button
+      type="button"
+      onClick={() => void (status.pending ? store.flush() : store.refresh())}
+      title={title || 'Synchroniser'}
+      className={cx('inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium hover:bg-slate-200/60', s.cls)}
+    >
+      <Icon className="size-4" />
+      {!compact && <span>{s.text}</span>}
+    </button>
+  );
+}
+
+function useOverdueCount() {
+  const { data, me } = useCrm();
+  if (!me) return 0;
+  const b = bucketTasks(data.taches.filter((t) => t.assigneId === me.id));
+  return b.enRetard.length + b.aujourdhui.length;
+}
+
+export function Layout() {
+  const { me, status } = useCrm();
+  const due = useOverdueCount();
+
+  return (
+    <div className="min-h-dvh lg:flex">
+      {/* Barre latérale (ordinateur) */}
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-slate-200 bg-white px-3 py-5 lg:flex">
+        <div className="mb-6 flex items-center gap-2.5 px-2">
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-8" />
+          <div className="leading-tight">
+            <div className="font-semibold text-slate-900">Prospection</div>
+            <div className="text-xs text-slate-500">Associations</div>
+          </div>
+        </div>
+        <nav className="flex flex-col gap-0.5">
+          {NAV.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                cx(
+                  'flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] font-medium transition',
+                  isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                )
+              }
+            >
+              <item.icon className="size-5" />
+              <span className="flex-1">{item.label}</span>
+              {item.to === '/relances' && due > 0 && <span className="rounded-full bg-rose-500 px-1.5 text-xs font-semibold text-white">{due}</span>}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="mt-auto space-y-2 border-t border-slate-100 pt-3">
+          <SyncBadge />
+          {me && (
+            <NavLink to="/reglages" className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100">
+              <Avatar name={me.nom} id={me.id} size="sm" />
+              <span className="truncate">{me.nom}</span>
+            </NavLink>
+          )}
+        </div>
+      </aside>
+
+      <div className="min-w-0 flex-1">
+        {/* En-tête (téléphone) */}
+        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/70 bg-page/90 px-4 py-2 backdrop-blur lg:hidden">
+          <div className="flex items-center gap-2">
+            <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-6" />
+            <span className="font-semibold text-slate-900">Prospection</span>
+          </div>
+          <SyncBadge compact={status.state === 'idle' && !status.pending} />
+        </header>
+
+        <main className="mx-auto max-w-6xl px-4 pt-4 pb-28 sm:px-6 lg:px-10 lg:pt-8 lg:pb-12">
+          <Outlet />
+        </main>
+      </div>
+
+      {/* Barre d'onglets (téléphone) */}
+      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden">
+        <div className="grid grid-cols-5">
+          {NAV.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                cx('relative flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium', isActive ? 'text-brand-700' : 'text-slate-500')
+              }
+            >
+              <item.icon className="size-6" />
+              <span>{item.short ?? item.label}</span>
+              {item.to === '/relances' && due > 0 && (
+                <span className="absolute top-1 left-1/2 ml-2 rounded-full bg-rose-500 px-1.5 text-[10px] font-semibold text-white">{due}</span>
+              )}
+            </NavLink>
+          ))}
+        </div>
+      </nav>
+    </div>
+  );
+}
