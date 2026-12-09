@@ -80,13 +80,16 @@ function MemberSelect({ value, onChange, allowNone = true }: { value?: string; o
   );
 }
 
-export function AssociationSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function AssociationSelect({ value, onChange, optional = false, exclude }: { value: string; onChange: (v: string) => void; optional?: boolean; exclude?: string[] }) {
   const { data } = useCrm();
-  const sorted = useMemo(() => [...data.associations].sort((a, b) => a.nom.localeCompare(b.nom, 'fr')), [data.associations]);
+  const sorted = useMemo(
+    () => [...data.associations].filter((a) => !exclude?.includes(a.id)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')),
+    [data.associations, exclude],
+  );
   return (
-    <select className="field" value={value} onChange={(e) => onChange(e.target.value)} required>
-      <option value="" disabled>
-        Choisir une association…
+    <select className="field" value={value} onChange={(e) => onChange(e.target.value)} required={!optional}>
+      <option value="" disabled={!optional}>
+        {optional ? 'Aucune association' : 'Choisir une association…'}
       </option>
       {sorted.map((a) => (
         <option key={a.id} value={a.id}>
@@ -253,36 +256,58 @@ function EchangeForm({ associationId, existing, onDone }: { associationId?: stri
 
 // ------------------------------------------------------------- relance
 
-export function TacheModal({ open, onClose, associationId, existing }: { open: boolean; onClose: () => void; associationId?: string; existing?: Tache }) {
+export function TacheModal({
+  open,
+  onClose,
+  associationId,
+  reunionId,
+  existing,
+}: {
+  open: boolean;
+  onClose: () => void;
+  associationId?: string;
+  /** Action décidée en réunion : l'association devient facultative. */
+  reunionId?: string;
+  existing?: Tache;
+}) {
+  const isAction = !!(reunionId ?? existing?.reunionId);
+  const title = existing ? (isAction ? 'Modifier l’action' : 'Modifier la relance') : isAction ? 'Nouvelle action' : 'Nouvelle relance';
   return (
-    <Modal open={open} onClose={onClose} title={existing ? 'Modifier la relance' : 'Nouvelle relance'}>
-      {open && <TacheForm associationId={associationId} existing={existing} onDone={onClose} />}
+    <Modal open={open} onClose={onClose} title={title}>
+      {open && <TacheForm associationId={associationId} reunionId={reunionId} existing={existing} onDone={onClose} />}
     </Modal>
   );
 }
 
-function TacheForm({ associationId, existing, onDone }: { associationId?: string; existing?: Tache; onDone: () => void }) {
+function TacheForm({ associationId, reunionId, existing, onDone }: { associationId?: string; reunionId?: string; existing?: Tache; onDone: () => void }) {
   const { me, commit } = useCrm();
+  const reunion = reunionId ?? existing?.reunionId;
   const [assoId, setAssoId] = useState(existing?.associationId ?? associationId ?? '');
-  const [titre, setTitre] = useState(existing?.titre ?? 'Relancer');
+  const [titre, setTitre] = useState(existing?.titre ?? (reunion ? '' : 'Relancer'));
   const [echeance, setEcheance] = useState(existing?.echeance ?? addDays(toDay(), 7));
   const [assigneId, setAssigneId] = useState(existing ? existing.assigneId : me?.id);
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    commit(saveTache({ associationId: assoId, titre: titre.trim(), echeance, assigneId, faite: existing?.faite, faiteLe: existing?.faiteLe }, me?.id, existing));
+    commit(
+      saveTache(
+        { associationId: assoId || undefined, reunionId: reunion, titre: titre.trim(), echeance, assigneId, faite: existing?.faite, faiteLe: existing?.faiteLe, faitePar: existing?.faitePar },
+        me?.id,
+        existing,
+      ),
+    );
     onDone();
   }
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      {!associationId && !existing && (
+      {!associationId && (!existing || reunion) && (
         <Field label="Association">
-          <AssociationSelect value={assoId} onChange={setAssoId} />
+          <AssociationSelect value={assoId} onChange={setAssoId} optional={!!reunion} />
         </Field>
       )}
       <Field label="Quoi">
-        <input className="field" value={titre} onChange={(e) => setTitre(e.target.value)} required autoFocus />
+        <input className="field" value={titre} onChange={(e) => setTitre(e.target.value)} required autoFocus placeholder={reunion ? 'Mettre à jour la plaquette, préparer le forum…' : undefined} />
       </Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Échéance" group>
@@ -306,7 +331,7 @@ function TacheForm({ associationId, existing, onDone }: { associationId?: string
         ) : (
           <span />
         )}
-        <Button type="submit" variant="primary" disabled={!assoId || !titre.trim()}>
+        <Button type="submit" variant="primary" disabled={(!assoId && !reunion) || !titre.trim()}>
           Enregistrer
         </Button>
       </div>
@@ -325,7 +350,7 @@ export function ContactModal({ open, onClose, associationId, existing }: { open:
 }
 
 function ContactForm({ associationId, existing, onDone }: { associationId: string; existing?: Contact; onDone: () => void }) {
-  const { data, commit } = useCrm();
+  const { data, me, commit } = useCrm();
   const [nom, setNom] = useState(existing?.nom ?? '');
   const [role, setRole] = useState(existing?.role ?? '');
   const [email, setEmail] = useState(existing?.email ?? '');
@@ -352,6 +377,7 @@ function ContactForm({ associationId, existing, onDone }: { associationId: strin
           nePasContacter: nePasContacter || undefined,
         },
         existing,
+        me?.id,
       ),
     );
     onDone();

@@ -10,7 +10,12 @@ export type Op =
   | { t: 'put'; c: CollectionName; rec: { id: string } }
   /** Fusionne des champs ; `undefined` efface le champ. Ignoré si l'élément a été supprimé ailleurs. */
   | { t: 'patch'; c: CollectionName; id: string; fields: Record<string, unknown> }
-  | { t: 'del'; c: CollectionName; id: string };
+  | { t: 'del'; c: CollectionName; id: string }
+  /**
+   * Ajoute / retire une valeur d'un champ liste. Deux collègues qui ajoutent
+   * chacun une association au même retour produit gardent les deux ajouts.
+   */
+  | { t: 'addTo' | 'removeFrom'; c: CollectionName; id: string; field: string; value: string };
 
 export const put = <C extends CollectionName>(c: C, rec: RecordOf<C>): Op => ({ t: 'put', c, rec });
 export const patch = <C extends CollectionName>(c: C, id: string, fields: Partial<RecordOf<C>>): Op => ({
@@ -21,6 +26,8 @@ export const patch = <C extends CollectionName>(c: C, id: string, fields: Partia
   fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v === undefined ? null : v])),
 });
 export const del = (c: CollectionName, id: string): Op => ({ t: 'del', c, id });
+export const addTo = (c: CollectionName, id: string, field: string, value: string): Op => ({ t: 'addTo', c, id, field, value });
+export const removeFrom = (c: CollectionName, id: string, field: string, value: string): Op => ({ t: 'removeFrom', c, id, field, value });
 
 function clean<T extends object>(rec: T): T {
   const out: Record<string, unknown> = {};
@@ -49,8 +56,13 @@ export function applyOps(data: Dataset, ops: readonly Op[]): Dataset {
       else items.push(rec);
     } else if (op.t === 'patch') {
       if (i >= 0) items[i] = clean({ ...items[i]!, ...op.fields });
+    } else if (op.t === 'del') {
+      if (i >= 0) items.splice(i, 1);
     } else if (i >= 0) {
-      items.splice(i, 1);
+      const rec = items[i] as Record<string, unknown> & { id: string };
+      const current = Array.isArray(rec[op.field]) ? (rec[op.field] as string[]) : [];
+      const values = op.t === 'addTo' ? (current.includes(op.value) ? current : [...current, op.value]) : current.filter((v) => v !== op.value);
+      items[i] = { ...rec, [op.field]: values };
     }
   }
   return next;

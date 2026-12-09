@@ -1,4 +1,4 @@
-import { ETAPES, ETAPES_ACTIVES, type Association, type Contact, type Dataset, type Echange, type Etape, type Tache } from '../data/schema';
+import { ETAPES, ETAPES_ACTIVES, type Association, type Commentaire, type Contact, type Dataset, type Echange, type Etape, type Retour, type Tache } from '../data/schema';
 import { addDays, daysBetween, toDay } from '../lib/dates';
 
 /** Minuscules, sans accents : pour la recherche. */
@@ -19,6 +19,9 @@ export interface Index {
   /** Jour du dernier échange, par association. */
   dernierEchange: Map<string, string>;
   members: Map<string, string>;
+  /** Discussion interne, du plus ancien au plus récent. */
+  commentaires: Map<string, Commentaire[]>;
+  retours: Map<string, Retour[]>;
 }
 
 function group<T extends { associationId: string }>(items: T[]): Map<string, T[]> {
@@ -40,11 +43,14 @@ export function buildIndex(data: Dataset): Index {
     list.sort((a, b) => Number(!!b.principal) - Number(!!a.principal) || a.nom.localeCompare(b.nom, 'fr'));
   }
   const echanges = group([...data.echanges].sort(byEchangeDesc));
-  const tachesOuvertes = group(data.taches.filter((t) => !t.faite).sort(byEcheance));
+  const tachesOuvertes = group(data.taches.filter((t): t is Tache & { associationId: string } => !t.faite && !!t.associationId).sort(byEcheance));
   const dernierEchange = new Map<string, string>();
   for (const [id, list] of echanges) dernierEchange.set(id, list[0]!.date.slice(0, 10));
   const members = new Map(data.team.map((m) => [m.id, m.nom]));
-  return { contacts, echanges, tachesOuvertes, dernierEchange, members };
+  const commentaires = group([...data.commentaires].sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+  const retours = new Map<string, Retour[]>();
+  for (const r of data.retours) for (const id of r.associationIds) retours.set(id, [...(retours.get(id) ?? []), r]);
+  return { contacts, echanges, tachesOuvertes, dernierEchange, members, commentaires, retours };
 }
 
 // ------------------------------------------------------------- filtres

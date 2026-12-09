@@ -1,6 +1,7 @@
 /** Fabrique les opérations de modification. Aucune écriture ici : le store les applique. */
-import { del, patch, put, type Op } from '../data/ops';
-import type { Association, Contact, Dataset, Echange, Etape, Member, Tache } from '../data/schema';
+import { addTo, del, patch, put, removeFrom, type Op } from '../data/ops';
+import type { Association, Commentaire, Contact, Dataset, Echange, Etape, Member, Modele, Retour, Reunion, Tache } from '../data/schema';
+import { parseMentions } from './templates';
 import { ETAPE_LABEL, TYPE_ECHANGE_LABEL } from '../data/schema';
 import { toDay } from '../lib/dates';
 
@@ -42,6 +43,9 @@ export function deleteAssociation(data: Dataset, id: string): Op[] {
     ...data.contacts.filter((c) => c.associationId === id).map((c) => del('contacts', c.id)),
     ...data.echanges.filter((e) => e.associationId === id).map((e) => del('echanges', e.id)),
     ...data.taches.filter((t) => t.associationId === id).map((t) => del('taches', t.id)),
+    ...data.commentaires.filter((c) => c.associationId === id).map((c) => del('commentaires', c.id)),
+    ...data.retours.filter((r) => r.associationIds.includes(id)).map((r) => removeFrom('retours', r.id, 'associationIds', id)),
+    ...data.reunions.filter((r) => r.associationIds?.includes(id)).map((r) => removeFrom('reunions', r.id, 'associationIds', id)),
     del('associations', id),
   ];
 }
@@ -50,9 +54,9 @@ const touch = (associationId: string): Op => patch('associations', associationId
 
 // ------------------------------------------------------------- contacts
 
-export function saveContact(draft: Draft<Contact>, existing?: Contact): Op[] {
+export function saveContact(draft: Draft<Contact>, existing?: Contact, by?: string): Op[] {
   const t = now();
-  const rec: Contact = existing ? { ...existing, ...draft, updatedAt: t } : { ...draft, id: newId(), createdAt: t, updatedAt: t };
+  const rec: Contact = existing ? { ...existing, ...draft, updatedAt: t } : { ...draft, id: newId(), createdAt: t, createdBy: by, updatedAt: t };
   return [put('contacts', rec), touch(draft.associationId)];
 }
 
@@ -123,9 +127,9 @@ export function saveTache(draft: Draft<Tache>, by?: string, existing?: Tache): O
   return [put('taches', rec)];
 }
 
-export function toggleTache(t: Tache): Op[] {
+export function toggleTache(t: Tache, by?: string): Op[] {
   const faite = !t.faite;
-  return [patch('taches', t.id, { faite, faiteLe: faite ? toDay() : undefined, updatedAt: now() })];
+  return [patch('taches', t.id, { faite, faiteLe: faite ? toDay() : undefined, faitePar: faite ? by : undefined, updatedAt: now() })];
 }
 
 export const deleteTache = (t: Tache): Op[] => [del('taches', t.id)];
@@ -137,6 +141,64 @@ export function saveMember(nom: string, existing?: Member): Op[] {
 }
 
 export const deleteMember = (m: Member): Op[] => [del('team', m.id)];
+
+// ------------------------------------------------------------- discussion interne
+
+export function saveCommentaire(data: Dataset, associationId: string, texte: string, by?: string, existing?: Commentaire): Op[] {
+  const t = now();
+  const mentions = parseMentions(texte, data.team).filter((id) => id !== by);
+  const base = { associationId, texte, mentions: mentions.length ? mentions : undefined, auteurId: existing?.auteurId ?? by };
+  const rec: Commentaire = existing ? { ...existing, ...base, updatedAt: t } : { ...base, id: newId(), createdAt: t, updatedAt: t };
+  return [put('commentaires', rec)];
+}
+
+export const deleteCommentaire = (c: Commentaire): Op[] => [del('commentaires', c.id)];
+
+// ------------------------------------------------------------- modèles d'emails
+
+export function saveModele(draft: Draft<Modele>, existing?: Modele): Op[] {
+  const t = now();
+  return [put('modeles', existing ? { ...existing, ...draft, updatedAt: t } : { ...draft, id: newId(), createdAt: t, updatedAt: t })];
+}
+
+export const deleteModele = (m: Modele): Op[] => [del('modeles', m.id)];
+
+// ------------------------------------------------------------- retours produit
+
+export function saveRetour(draft: Omit<Draft<Retour>, 'associationIds'> & { associationIds?: string[] }, by?: string, existing?: Retour): { id: string; ops: Op[] } {
+  const t = now();
+  if (existing) {
+    // La liste des associations se modifie par ajout / retrait (fusion sans perte).
+    const { associationIds: _ignored, ...fields } = draft;
+    return { id: existing.id, ops: [patch('retours', existing.id, { ...fields, updatedAt: t })] };
+  }
+  const id = newId();
+  return { id, ops: [put('retours', { ...draft, associationIds: draft.associationIds ?? [], id, auteurId: by, createdAt: t, updatedAt: t })] };
+}
+
+export const linkRetour = (retourId: string, associationId: string): Op[] => [
+  addTo('retours', retourId, 'associationIds', associationId),
+  patch('retours', retourId, { updatedAt: now() }),
+];
+export const unlinkRetour = (retourId: string, associationId: string): Op[] => [removeFrom('retours', retourId, 'associationIds', associationId)];
+export const deleteRetour = (r: Retour): Op[] => [del('retours', r.id)];
+
+// ------------------------------------------------------------- réunions
+
+export function createReunion(draft: Draft<Reunion>, by?: string): { id: string; ops: Op[] } {
+  const id = newId();
+  const t = now();
+  return { id, ops: [put('reunions', { ...draft, id, createdAt: t, createdBy: by, updatedAt: t })] };
+}
+
+export const updateReunion = (r: Reunion, fields: Partial<Draft<Reunion>>): Op[] => [patch('reunions', r.id, { ...fields, updatedAt: now() })];
+export const linkReunion = (reunionId: string, associationId: string): Op[] => [addTo('reunions', reunionId, 'associationIds', associationId)];
+export const unlinkReunion = (reunionId: string, associationId: string): Op[] => [removeFrom('reunions', reunionId, 'associationIds', associationId)];
+
+/** Supprime la réunion et ses actions. */
+export function deleteReunion(data: Dataset, r: Reunion): Op[] {
+  return [...data.taches.filter((t) => t.reunionId === r.id).map((t) => del('taches', t.id)), del('reunions', r.id)];
+}
 
 /** Texte court décrivant un changement d'étape, pour le journal. */
 export const etapeLabel = (e: Etape) => ETAPE_LABEL[e];

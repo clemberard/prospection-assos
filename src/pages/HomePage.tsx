@@ -8,11 +8,14 @@ import { Button, Card, EmptyState, ETAPE_STYLE, PageHeader, SectionTitle, cx } f
 import { AssoCard, EchangeItem, TaskRowWithAsso } from '../components/items';
 import { EchangeModal, TacheModal } from '../components/forms';
 import { IconPlus } from '../components/Icons';
+import { ActivityRow } from '../components/v2';
+import { activityTime } from '../domain/activity';
+import { addDays } from '../lib/dates';
 
 const SILENCE_JOURS = 21;
 
 export function HomePage() {
-  const { data, idx, me } = useCrm();
+  const { data, idx, me, activity, lastSeen } = useCrm();
   const [scope, setScope] = useState<'moi' | 'equipe'>('moi');
   const [echangeOpen, setEchangeOpen] = useState(false);
   const [editTache, setEditTache] = useState<Tache>();
@@ -26,6 +29,8 @@ export function HomePage() {
     .filter((a) => (scope === 'equipe' || a.responsableId === me?.id) && estSilencieuse(a, idx, SILENCE_JOURS, today))
     .filter((a) => !idx.tachesOuvertes.get(a.id)?.length)
     .slice(0, 6);
+  const depuis = addDays(today, -14);
+  const pourMoi = activity.filter((a) => me && a.auteurId !== me.id && a.pour?.includes(me.id) && a.date.slice(0, 10) >= depuis).slice(0, 5);
   const recent = useMemo(() => [...data.echanges].sort((x, y) => y.date.localeCompare(x.date)).slice(0, 8), [data.echanges]);
 
   return (
@@ -87,6 +92,16 @@ export function HomePage() {
 
           <div className="grid gap-6 lg:grid-cols-2">
             <section>
+              {pourMoi.length > 0 && (
+                <div className="mb-6">
+                  <SectionTitle action={<Link to="/activite" className="text-sm font-medium text-brand-700 hover:underline">Activité</Link>}>Pour toi</SectionTitle>
+                  <Card className="divide-y divide-slate-100 overflow-hidden">
+                    {pourMoi.map((a) => (
+                      <ActivityRow key={a.id} a={a} isNew={!!lastSeen && activityTime(a) > lastSeen} />
+                    ))}
+                  </Card>
+                </div>
+              )}
               <SectionTitle count={urgent.length} action={<Link to="/relances" className="text-sm font-medium text-brand-700 hover:underline">Tout voir</Link>}>
                 À faire aujourd’hui
               </SectionTitle>

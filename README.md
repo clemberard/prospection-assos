@@ -18,6 +18,17 @@ Pensé pour ordinateur **et** téléphone, hébergé sur GitHub Pages, sans serv
 - **RGPD** : opposition au niveau du contact ou de l'association, export des données d'une personne (droit d'accès), suppression (droit à l'effacement).
 - **Sauvegarde** : export et import JSON. L'historique Git du fichier de données sert aussi de sauvegarde.
 
+## Fonctionnalités (V2 : coordination de l'équipe)
+
+- **Fil d'activité** : qui a ajouté, contacté, fait avancer, commenté quoi. Badge des nouveautés des collègues depuis ta dernière visite, filtre « Pour moi ».
+- **Discussion interne** sur chaque fiche (onglet à côté des échanges), jamais visible de l'association. Mentions `@Prénom` : la personne la retrouve dans « Pour toi » sur l'accueil.
+- **Modèles d'emails** partagés (premier contact, relance, après la démo, bienvenue…) avec variables `{{prenom}}`, `{{association}}`, `{{moi}}`…
+  Depuis un contact : aperçu prérempli, copie ou ouverture dans la messagerie. L'envoi est noté dans le journal, et l'association passe en « Contacté » si elle était à contacter.
+- **Retours produit** : besoins, objections, idées et problèmes, par module de l'ERP, avec importance et statut (à étudier, prévu, fait, écarté).
+  Une association peut rejoindre un retour déjà noté (« Ils demandent aussi… ») : on voit combien d'associations demandent chaque chose, et les modules les plus demandés.
+- **Réunions d'équipe** : notes en direct (enregistrement automatique), décisions, participants, associations évoquées, et actions « qui fait quoi ». Les actions apparaissent dans les relances de chacun.
+- **Attribution** : bouton « Je m'en occupe » sur les fiches sans responsable. Une relance confiée à un collègue lui est signalée.
+
 ## Stockage : un JSON chiffré dans ce dépôt
 
 Les données sont dans `data/crm.json`, **chiffrées** (AES-256-GCM, clé dérivée par PBKDF2-SHA-256 de la phrase de passe de l'équipe, 600 000 itérations).
@@ -30,6 +41,11 @@ Le dépôt peut donc être public, ce qu'exige GitHub Pages gratuit, sans expose
 - Hors ligne, les modifications attendent (chiffrées) sur l'appareil et partent au retour du réseau.
 - Les données des collègues sont récupérées toutes les minutes et à chaque retour sur l'onglet.
 - Le workflow de déploiement ignore `data/**` : modifier les données ne reconstruit pas le site.
+- Le format porte un numéro de version (`schemaVersion`). Les données V1 sont migrées automatiquement à la première ouverture en V2 (ajout des nouvelles rubriques et des modèles d'emails par défaut).
+  Une ancienne version de l'app encore ouverte refuse d'écrire des données plus récentes et demande de recharger la page : elle ne peut pas effacer les nouveautés.
+
+> ⚠️ Pour tester une branche en local (`npm run dev`), choisis une autre branche que `main` dans « Options avancées » à la connexion, par exemple une branche `essai` créée pour l'occasion.
+> Sinon tu modifies les vraies données, et une migration de format bloquerait tes collègues tant que la nouvelle version n'est pas en ligne.
 
 > ⚠️ La phrase de passe ne peut pas être récupérée. Si elle est perdue, les données le sont aussi : faites des exports réguliers.
 > Si un membre quitte l'équipe : retirez-lui l'accès au dépôt et changez la phrase de passe (Réglages).
@@ -61,6 +77,6 @@ src/
   data/crmStore.ts      synchro GitHub : file d'attente, fusion des conflits, cache local
   data/ops.ts           opérations rejouables (put / patch / del)
   data/schema.ts        modèle de données et listes (étapes, secteurs…)
-  domain/               logique métier (filtres, relances, actions)
+  domain/               logique métier (filtres, relances, actions, activité, modèles, mentions)
   pages/, components/   interface
 ```

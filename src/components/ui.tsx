@@ -54,7 +54,8 @@ export function PageHeader({ title, back, actions, subtitle }: { title: ReactNod
           <IconChevronLeft className="size-5" />
         </Link>
       )}
-      <div className="min-w-0 flex-1">
+      {/* basis : sur un écran étroit, les actions passent sous le titre au lieu de l'écraser. */}
+      <div className="min-w-0 flex-1 basis-60">
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 lg:text-[28px]">{title}</h1>
         {subtitle && <div className="mt-0.5 text-sm text-slate-500">{subtitle}</div>}
       </div>

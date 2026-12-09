@@ -1,10 +1,10 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useCrm } from '../store/CrmContext';
 import { bucketTasks } from '../domain/crm';
 import { relativeDay } from '../lib/dates';
 import { Avatar, cx } from './ui';
-import { IconAlert, IconBell, IconBuilding, IconCloud, IconCloudOff, IconColumns, IconHome, IconRefresh, IconSettings } from './Icons';
-import type { ComponentType, SVGProps } from 'react';
+import { IconActivity, IconAlert, IconBell, IconBuilding, IconBulb, IconCloud, IconCloudOff, IconColumns, IconHome, IconMore, IconRefresh, IconSettings, IconTemplate, IconUsers } from './Icons';
+import type { ComponentType, ReactNode, SVGProps } from 'react';
 
 interface NavItem {
   to: string;
@@ -14,13 +14,32 @@ interface NavItem {
   end?: boolean;
 }
 
+/** Prospection : les écrans du quotidien (barre d'onglets du téléphone). */
 const NAV: NavItem[] = [
   { to: '/', label: 'Aujourd’hui', icon: IconHome, end: true },
   { to: '/associations', label: 'Associations', short: 'Assos', icon: IconBuilding },
   { to: '/pipeline', label: 'Pipeline', icon: IconColumns },
   { to: '/relances', label: 'Relances', icon: IconBell },
-  { to: '/reglages', label: 'Réglages', icon: IconSettings },
 ];
+
+/** Équipe : regroupés sous « Plus » sur téléphone. */
+export const NAV_EQUIPE: NavItem[] = [
+  { to: '/activite', label: 'Activité', icon: IconActivity },
+  { to: '/reunions', label: 'Réunions', icon: IconUsers },
+  { to: '/retours', label: 'Retours produit', icon: IconBulb },
+  { to: '/modeles', label: 'Modèles d’emails', icon: IconTemplate },
+];
+
+const NAV_REGLAGES: NavItem = { to: '/reglages', label: 'Réglages', icon: IconSettings };
+
+const MORE_PATHS = [...NAV_EQUIPE, NAV_REGLAGES].map((i) => i.to);
+
+function Pill({ n, tone = 'rose', className }: { n: number; tone?: 'rose' | 'brand'; className?: string }) {
+  if (n <= 0) return null;
+  return (
+    <span className={cx('rounded-full px-1.5 text-xs font-semibold text-white', tone === 'rose' ? 'bg-rose-500' : 'bg-brand-600', className)}>{n > 99 ? '99+' : n}</span>
+  );
+}
 
 export function SyncBadge({ compact = false }: { compact?: boolean }) {
   const { status, store } = useCrm();
@@ -55,14 +74,35 @@ function useOverdueCount() {
   return b.enRetard.length + b.aujourdhui.length;
 }
 
+function SideLink({ item, badge }: { item: NavItem; badge?: ReactNode }) {
+  return (
+    <NavLink
+      to={item.to}
+      end={item.end}
+      className={({ isActive }) =>
+        cx(
+          'flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] font-medium transition',
+          isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+        )
+      }
+    >
+      <item.icon className="size-5" />
+      <span className="flex-1">{item.label}</span>
+      {badge}
+    </NavLink>
+  );
+}
+
 export function Layout() {
-  const { me, status } = useCrm();
+  const { me, status, unseenCount } = useCrm();
   const due = useOverdueCount();
+  const { pathname } = useLocation();
+  const inMore = pathname === '/plus' || MORE_PATHS.some((p) => pathname.startsWith(p));
 
   return (
     <div className="min-h-dvh lg:flex">
       {/* Barre latérale (ordinateur) */}
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-slate-200 bg-white px-3 py-5 lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-white px-3 py-5 lg:flex">
         <div className="mb-6 flex items-center gap-2.5 px-2">
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-8" />
           <div className="leading-tight">
@@ -72,22 +112,14 @@ export function Layout() {
         </div>
         <nav className="flex flex-col gap-0.5">
           {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                cx(
-                  'flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] font-medium transition',
-                  isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-                )
-              }
-            >
-              <item.icon className="size-5" />
-              <span className="flex-1">{item.label}</span>
-              {item.to === '/relances' && due > 0 && <span className="rounded-full bg-rose-500 px-1.5 text-xs font-semibold text-white">{due}</span>}
-            </NavLink>
+            <SideLink key={item.to} item={item} badge={item.to === '/relances' && <Pill n={due} />} />
           ))}
+          <div className="mt-5 mb-1 px-3 text-xs font-semibold tracking-wide text-slate-400 uppercase">Équipe</div>
+          {NAV_EQUIPE.map((item) => (
+            <SideLink key={item.to} item={item} badge={item.to === '/activite' && <Pill n={unseenCount} tone="brand" />} />
+          ))}
+          <div className="mt-5" />
+          <SideLink item={NAV_REGLAGES} />
         </nav>
         <div className="mt-auto space-y-2 border-t border-slate-100 pt-3">
           <SyncBadge />
@@ -118,20 +150,22 @@ export function Layout() {
       {/* Barre d'onglets (téléphone) */}
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden">
         <div className="grid grid-cols-5">
-          {NAV.map((item) => (
+          {[...NAV, { to: '/plus', label: 'Plus', icon: IconMore }].map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
-              end={item.end}
+              end={'end' in item ? item.end : undefined}
               className={({ isActive }) =>
-                cx('relative flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium', isActive ? 'text-brand-700' : 'text-slate-500')
+                cx(
+                  'relative flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium',
+                  isActive || (item.to === '/plus' && inMore) ? 'text-brand-700' : 'text-slate-500',
+                )
               }
             >
               <item.icon className="size-6" />
-              <span>{item.short ?? item.label}</span>
-              {item.to === '/relances' && due > 0 && (
-                <span className="absolute top-1 left-1/2 ml-2 rounded-full bg-rose-500 px-1.5 text-[10px] font-semibold text-white">{due}</span>
-              )}
+              <span>{'short' in item && item.short ? item.short : item.label}</span>
+              {item.to === '/relances' && <Pill n={due} className="absolute top-1 left-1/2 ml-2 text-[10px]" />}
+              {item.to === '/plus' && <Pill n={unseenCount} tone="brand" className="absolute top-1 left-1/2 ml-2 text-[10px]" />}
             </NavLink>
           ))}
         </div>
