@@ -1,0 +1,13 @@
+{
+ "format": "prospection-assos/chiffre",
+ "version": 1,
+ "kdf": {
+  "name": "PBKDF2",
+  "hash": "SHA-256",
+  "iterations": 600000,
+  "salt": "vK78enYdA79Whe6yu4gwDA=="
+ },
+ "cipher": "AES-GCM",
+ "iv": "Hzb15zf2HL7AsbUb",
+ "data": "nUL8UfAXAcj62zwWBhoERsb2qzLjmHLmfjWsCq72oA7ESY86hz9ivUIg8IZ2PgmWNb+stW1razPBK3iY4AFzgz3+u+SG5nRcMXDEZhleSAkYIoZiTLWbDRqG0NtzXAc4j8iuk668saEb2eMfV+rvuRh+vyk2k1PqXRW4cFLuCK8OMq6rhu7uUKib/mtAR7ORvYdMjHOck1phE3w86Em7uiqaow2V2cC6u7w5QJ+Tj+Oxgqk4CQHg/jitjBB7pl0VVNa6eHg2ZfM4n0o3+tn9ooAAF2E3YiM8CycB+nHa2zLEBKrbR65Cfa2Bb2qKhoaFx+1N2A+hCC9gIyL6oA6TJqPgAeFq9SzWDqpAV3pc96zmxK0kK2ORMy5jJ74Szw=="
+}
