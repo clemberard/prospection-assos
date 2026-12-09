@@ -46,3 +46,4 @@ export const IconBulb = (p: P) => <Icon {...p} d="M9 18h6M10 22h4M12 2a7 7 0 0 0
 export const IconTemplate = (p: P) => <Icon {...p} d="M4 4h16v16H4zM4 9h16M9 9v11" />;
 export const IconMore = (p: P) => <Icon {...p} d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth={3} />;
 export const IconSend = (p: P) => <Icon {...p} d="m22 2-7 20-4-9-9-4zM22 2 11 13" />;
+export const IconChart = (p: P) => <Icon {...p} d="M3 3v18h18M8 17v-5M13 17V8M18 17v-9" />;

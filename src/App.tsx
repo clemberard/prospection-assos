@@ -19,6 +19,7 @@ import { TasksPage } from './pages/TasksPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ActivityPage } from './pages/ActivityPage';
 import { MorePage } from './pages/MorePage';
+import { DashboardPage } from './pages/DashboardPage';
 import { ModelesPage } from './pages/ModelesPage';
 import { RetoursPage } from './pages/RetoursPage';
 import { ReunionPage, ReunionsPage } from './pages/ReunionsPage';
@@ -135,6 +136,7 @@ function Ready({ onLogout }: { onLogout: () => Promise<void> }) {
           <Route path="associations/:id/modifier" element={<AssociationFormPage />} />
           <Route path="pipeline" element={<PipelinePage />} />
           <Route path="relances" element={<TasksPage />} />
+          <Route path="tableau-de-bord" element={<DashboardPage />} />
           <Route path="activite" element={<ActivityPage />} />
           <Route path="reunions" element={<ReunionsPage />} />
           <Route path="reunions/:id" element={<ReunionPage />} />

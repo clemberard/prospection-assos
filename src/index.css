@@ -52,3 +52,25 @@ dialog::backdrop {
   background: rgb(15 23 42 / 0.45);
   backdrop-filter: blur(2px);
 }
+
+/*
+ * Graphiques : couleurs par rôle (palette de référence validée,
+ * scripts/validate_palette.js : 4 premières teintes catégorielles OK en mode clair).
+ * Orange, aqua et jaune sont sous 3:1 sur fond blanc : chaque graphique a donc
+ * une légende, une infobulle et une vue tableau.
+ */
+.viz-root {
+  --viz-surface: #ffffff;
+  --viz-ink: #191919;
+  --viz-ink-2: #666666;
+  --viz-grid: #e7e7e7;
+  --viz-axis: #c2c2c2;
+  --viz-seq: #257de0; /* une seule teinte pour les quantités */
+  --viz-s1: #257de0;
+  --viz-s2: #f47230;
+  --viz-s3: #00b894;
+  --viz-s4: #f2a600;
+  --viz-other: #b5b5b5; /* « Autres » / sans auteur */
+  --viz-good-text: #006c10;
+  --viz-bad-text: #c0362f;
+}

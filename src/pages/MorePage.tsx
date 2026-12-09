@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 import { useCrm } from '../store/CrmContext';
 import { Card, PageHeader } from '../components/ui';
-import { NAV_EQUIPE } from '../components/Layout';
-import { IconChevronRight, IconSettings } from '../components/Icons';
+import { NAV_PLUS } from '../components/Layout';
+import { IconChevronRight } from '../components/Icons';
 
 /** Téléphone : les écrans qui ne tiennent pas dans la barre d'onglets. */
 export function MorePage() {
@@ -13,7 +13,7 @@ export function MorePage() {
     '/retours': data.retours.filter((r) => r.statut === 'nouveau').length ? `${data.retours.filter((r) => r.statut === 'nouveau').length} à étudier` : undefined,
     '/modeles': data.modeles.length ? String(data.modeles.length) : undefined,
   };
-  const items = [...NAV_EQUIPE, { to: '/reglages', label: 'Réglages', icon: IconSettings }];
+  const items = NAV_PLUS;
   return (
     <>
       <PageHeader title="Plus" />

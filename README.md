@@ -28,6 +28,15 @@ Pensé pour ordinateur **et** téléphone, hébergé sur GitHub Pages, sans serv
   Une association peut rejoindre un retour déjà noté (« Ils demandent aussi… ») : on voit combien d'associations demandent chaque chose, et les modules les plus demandés.
 - **Réunions d'équipe** : notes en direct (enregistrement automatique), décisions, participants, associations évoquées, et actions « qui fait quoi ». Les actions apparaissent dans les relances de chacun.
 - **Attribution** : bouton « Je m'en occupe » sur les fiches sans responsable. Une relance confiée à un collègue lui est signalée.
+- **Tableau de bord** : sur 30 jours, 90 jours, 12 mois ou depuis le début, pour toute l'équipe ou une personne. Il montre :
+  - les associations signées, avec le délai moyen depuis l'ajout et la comparaison à la période précédente ;
+  - les associations en cours, le taux de signature, les échanges et les nouvelles associations ;
+  - le pipeline actuel et l'entonnoir de conversion ;
+  - les échanges par semaine et par personne ;
+  - un tableau par membre ;
+  - les motifs de perte et l'origine des associations.
+
+  Chaque graphique a une vue « Tableau ». Sur téléphone, le tableau de bord se trouve dans « Plus ».
 
 ## Stockage : un JSON chiffré dans ce dépôt
 

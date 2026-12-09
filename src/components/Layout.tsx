@@ -3,7 +3,7 @@ import { useCrm } from '../store/CrmContext';
 import { bucketTasks } from '../domain/crm';
 import { relativeDay } from '../lib/dates';
 import { Avatar, cx } from './ui';
-import { IconActivity, IconAlert, IconBell, IconBuilding, IconBulb, IconCloud, IconCloudOff, IconColumns, IconHome, IconMore, IconRefresh, IconSettings, IconTemplate, IconUsers } from './Icons';
+import { IconActivity, IconAlert, IconBell, IconBuilding, IconBulb, IconCloud, IconCloudOff, IconChart, IconColumns, IconHome, IconMore, IconRefresh, IconSettings, IconTemplate, IconUsers } from './Icons';
 import type { ComponentType, ReactNode, SVGProps } from 'react';
 
 interface NavItem {
@@ -12,6 +12,8 @@ interface NavItem {
   short?: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   end?: boolean;
+  /** false : absent de la barre d'onglets du téléphone (accessible via « Plus »). */
+  mobile?: boolean;
 }
 
 /** Prospection : les écrans du quotidien (barre d'onglets du téléphone). */
@@ -20,6 +22,7 @@ const NAV: NavItem[] = [
   { to: '/associations', label: 'Associations', short: 'Assos', icon: IconBuilding },
   { to: '/pipeline', label: 'Pipeline', icon: IconColumns },
   { to: '/relances', label: 'Relances', icon: IconBell },
+  { to: '/tableau-de-bord', label: 'Tableau de bord', icon: IconChart, mobile: false },
 ];
 
 /** Équipe : regroupés sous « Plus » sur téléphone. */
@@ -32,7 +35,10 @@ export const NAV_EQUIPE: NavItem[] = [
 
 const NAV_REGLAGES: NavItem = { to: '/reglages', label: 'Réglages', icon: IconSettings };
 
-const MORE_PATHS = [...NAV_EQUIPE, NAV_REGLAGES].map((i) => i.to);
+const MORE_PATHS = [...NAV.filter((i) => i.mobile === false), ...NAV_EQUIPE, NAV_REGLAGES].map((i) => i.to);
+
+/** Entrées de « Plus » sur téléphone. */
+export const NAV_PLUS: NavItem[] = [...NAV.filter((i) => i.mobile === false), ...NAV_EQUIPE, NAV_REGLAGES];
 
 function Pill({ n, tone = 'rose', className }: { n: number; tone?: 'rose' | 'brand'; className?: string }) {
   if (n <= 0) return null;
@@ -150,7 +156,7 @@ export function Layout() {
       {/* Barre d'onglets (téléphone) */}
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden">
         <div className="grid grid-cols-5">
-          {[...NAV, { to: '/plus', label: 'Plus', icon: IconMore }].map((item) => (
+          {[...NAV.filter((i) => i.mobile !== false), { to: '/plus', label: 'Plus', icon: IconMore }].map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
