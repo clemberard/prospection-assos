@@ -14,13 +14,14 @@ export function dueClass(echeance: string, today = toDay()) {
 }
 
 export function TaskRow({ tache, showAsso = true, onEdit }: { tache: Tache; showAsso?: boolean; onEdit?: (t: Tache) => void }) {
-  const { data, commit, memberName } = useCrm();
+  const { data, me, commit, memberName } = useCrm();
   const asso = showAsso ? data.associations.find((a) => a.id === tache.associationId) : undefined;
+  const reunion = showAsso && !asso && tache.reunionId ? data.reunions.find((r) => r.id === tache.reunionId) : undefined;
   return (
     <div className="flex items-start gap-3 px-3 py-2.5">
       <button
         type="button"
-        onClick={() => commit(toggleTache(tache))}
+        onClick={() => commit(toggleTache(tache, me?.id))}
         className={cx(
           'mt-0.5 flex size-5.5 shrink-0 items-center justify-center rounded-md ring-1 transition',
           tache.faite ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white ring-slate-300 hover:ring-brand-500',
@@ -38,12 +39,22 @@ export function TaskRow({ tache, showAsso = true, onEdit }: { tache: Tache; show
               {formatDay(tache.echeance)} · {relativeDay(tache.echeance)}
             </span>
           )}
-          {tache.faite && tache.faiteLe && <span className="text-slate-400">faite le {formatDay(tache.faiteLe)}</span>}
+          {tache.faite && tache.faiteLe && (
+            <span className="text-slate-400">
+              faite le {formatDay(tache.faiteLe)}
+              {tache.faitePar && ` par ${memberName(tache.faitePar)}`}
+            </span>
+          )}
         </div>
       </button>
       {asso && (
         <Link to={`/associations/${asso.id}`} className="hidden max-w-48 truncate text-sm font-medium text-brand-700 hover:underline sm:block">
           {asso.nom}
+        </Link>
+      )}
+      {reunion && (
+        <Link to={`/reunions/${reunion.id}`} className="hidden max-w-48 truncate text-sm font-medium text-slate-500 hover:underline sm:block">
+          🗓️ {reunion.titre}
         </Link>
       )}
       {tache.assigneId && <Avatar name={memberName(tache.assigneId)} id={tache.assigneId} size="sm" />}
@@ -55,11 +66,17 @@ export function TaskRow({ tache, showAsso = true, onEdit }: { tache: Tache; show
 export function TaskRowWithAsso({ tache, onEdit }: { tache: Tache; onEdit?: (t: Tache) => void }) {
   const { data } = useCrm();
   const asso = data.associations.find((a) => a.id === tache.associationId);
+  const reunion = !asso && tache.reunionId ? data.reunions.find((r) => r.id === tache.reunionId) : undefined;
   return (
     <div>
       {asso && (
         <Link to={`/associations/${asso.id}`} className="block truncate px-3 pt-2 text-xs font-semibold text-brand-700 sm:hidden">
           {asso.nom}
+        </Link>
+      )}
+      {reunion && (
+        <Link to={`/reunions/${reunion.id}`} className="block truncate px-3 pt-2 text-xs font-semibold text-slate-500 sm:hidden">
+          🗓️ {reunion.titre}
         </Link>
       )}
       <TaskRow tache={tache} onEdit={onEdit} />

@@ -7,8 +7,10 @@ import { formatDateTime, formatDay } from '../lib/dates';
 import { useCrm } from '../store/CrmContext';
 import { Banner, Button, Card, EmptyState, ETAPE_STYLE, Field, Modal, PageHeader, SectionTitle, buttonClass, cx } from '../components/ui';
 import { ContactModal, EchangeModal, TacheModal } from '../components/forms';
+import { Discussion, RetourBadge, RetourModal, TemplateModal } from '../components/v2';
 import { EchangeItem, TaskRow } from '../components/items';
-import { IconBan, IconEdit, IconGlobe, IconMail, IconPhone, IconPlus, IconStar } from '../components/Icons';
+import { IconBan, IconEdit, IconGlobe, IconMail, IconPhone, IconPlus, IconStar, IconTemplate } from '../components/Icons';
+import type { Retour } from '../data/schema';
 
 export function AssociationPage() {
   const { id = '' } = useParams();
@@ -21,6 +23,9 @@ export function AssociationPage() {
   const [perdu, setPerdu] = useState(false);
   const [motif, setMotif] = useState<string>(MOTIFS_PERTE[0]);
   const [showDone, setShowDone] = useState(false);
+  const [onglet, setOnglet] = useState<'journal' | 'discussion'>('journal');
+  const [modele, setModele] = useState<{ contactId?: string } | null>(null);
+  const [retour, setRetour] = useState<{ existing?: Retour } | null>(null);
 
   if (!asso)
     return (
@@ -114,9 +119,20 @@ export function AssociationPage() {
                       </a>
                     )}
                     {c.email && (
-                      <a href={`mailto:${c.email}`} className="rounded-lg p-2 text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50" title={c.email} aria-label={`Écrire à ${c.nom}`}>
-                        <IconMail className="size-4" />
-                      </a>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setModele({ contactId: c.id })}
+                          className="rounded-lg p-2 text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50"
+                          title="Écrire avec un modèle"
+                          aria-label={`Écrire à ${c.nom} avec un modèle`}
+                        >
+                          <IconTemplate className="size-4" />
+                        </button>
+                        <a href={`mailto:${c.email}`} className="rounded-lg p-2 text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50" title={c.email} aria-label={`Écrire à ${c.nom}`}>
+                          <IconMail className="size-4" />
+                        </a>
+                      </>
                     )}
                   </div>
                 )}
@@ -175,19 +191,43 @@ export function AssociationPage() {
     </section>
   );
 
+  const commentaires = idx.commentaires.get(asso.id) ?? [];
+  const retours = idx.retours.get(asso.id) ?? [];
+
   const journalBlock = (
     <section>
-      <SectionTitle
-        count={echanges.length}
-        action={
+      <div className="mb-2 flex min-h-8 items-center justify-between gap-2">
+        <div className="inline-flex rounded-lg bg-slate-200/70 p-0.5 text-sm font-medium" role="tablist">
+          {(
+            [
+              ['journal', 'Échanges', echanges.length],
+              ['discussion', 'Discussion interne', commentaires.length],
+            ] as const
+          ).map(([key, label, n]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={onglet === key}
+              onClick={() => setOnglet(key)}
+              className={cx('rounded-md px-3 py-1.5', onglet === key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600')}
+            >
+              {label}
+              {n > 0 && <span className="ml-1.5 text-slate-400">{n}</span>}
+            </button>
+          ))}
+        </div>
+        {onglet === 'journal' && (
           <Button size="sm" variant="primary" onClick={() => setEchange({})}>
             <IconPlus className="size-4" /> Échange
           </Button>
-        }
-      >
-        Journal des échanges
-      </SectionTitle>
-      {echanges.length ? (
+        )}
+      </div>
+      {onglet === 'discussion' ? (
+        <Card className="p-4">
+          <Discussion associationId={asso.id} />
+        </Card>
+      ) : echanges.length ? (
         <Card className="space-y-5 p-4">
           {echanges.map((e) => (
             <EchangeItem key={e.id} echange={e} onEdit={(x) => setEchange({ existing: x })} />
@@ -197,6 +237,38 @@ export function AssociationPage() {
         <EmptyState title="Aucun échange" action={<Button variant="primary" onClick={() => setEchange({})}>Noter le premier échange</Button>}>
           Appels, emails, rendez-vous, démos : tout ce qui s’est dit, pour que l’équipe reprenne le fil.
         </EmptyState>
+      )}
+    </section>
+  );
+
+  const retoursBlock = (
+    <section>
+      <SectionTitle
+        count={retours.length}
+        action={
+          <Button size="sm" variant="ghost" onClick={() => setRetour({})}>
+            <IconPlus className="size-4" /> Retour
+          </Button>
+        }
+      >
+        Retours produit
+      </SectionTitle>
+      {retours.length ? (
+        <Card className="divide-y divide-slate-100">
+          {retours.map((r) => (
+            <button key={r.id} type="button" onClick={() => setRetour({ existing: r })} className="flex w-full items-start gap-2 px-3 py-2.5 text-left hover:bg-slate-50">
+              <RetourBadge type={r.type} />
+              <span className="min-w-0 flex-1 text-[15px] text-slate-800">{r.titre}</span>
+              {r.associationIds.length > 1 && (
+                <span className="shrink-0 text-xs text-slate-500" title="Associations qui le demandent">
+                  {r.associationIds.length} assos
+                </span>
+              )}
+            </button>
+          ))}
+        </Card>
+      ) : (
+        <p className="text-sm text-slate-500">Besoins, objections ou idées exprimés par cette association.</p>
       )}
     </section>
   );
@@ -311,6 +383,15 @@ export function AssociationPage() {
         </div>
       )}
 
+      {!asso.responsableId && !asso.nePasContacter && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200">
+          <span className="flex-1">Personne ne suit cette association pour l’instant.</span>
+          <Button size="sm" variant="primary" onClick={() => commit(updateAssociation(asso, { responsableId: me?.id }, me?.id))}>
+            Je m’en occupe
+          </Button>
+        </div>
+      )}
+
       {etapeBar}
 
       {/* Téléphone : une colonne, contacts et relances d'abord */}
@@ -318,6 +399,7 @@ export function AssociationPage() {
         {contactsBlock}
         {relancesBlock}
         {journalBlock}
+        {retoursBlock}
         {infosBlock}
       </div>
 
@@ -326,6 +408,7 @@ export function AssociationPage() {
         <div className="space-y-6">
           {contactsBlock}
           {relancesBlock}
+          {retoursBlock}
           {infosBlock}
         </div>
         <div>{journalBlock}</div>
@@ -333,6 +416,8 @@ export function AssociationPage() {
 
       <EchangeModal open={!!echange} onClose={() => setEchange(null)} associationId={asso.id} existing={echange?.existing} />
       <TacheModal open={!!tache} onClose={() => setTache(null)} associationId={asso.id} existing={tache?.existing} />
+      <TemplateModal open={!!modele} onClose={() => setModele(null)} associationId={asso.id} contactId={modele?.contactId} />
+      <RetourModal open={!!retour} onClose={() => setRetour(null)} associationId={asso.id} existing={retour?.existing} />
       <ContactModal open={!!contact} onClose={() => setContact(null)} associationId={asso.id} existing={contact?.existing} />
       <Modal
         open={perdu}

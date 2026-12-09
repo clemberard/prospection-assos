@@ -40,3 +40,10 @@ export const IconCalendar = (p: P) => <Icon {...p} d="M5 4h14a2 2 0 0 1 2 2v14a2
 export const IconBan = (p: P) => <Icon {...p} d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM4.9 4.9l14.2 14.2" />;
 export const IconCopy = (p: P) => <Icon {...p} d="M9 9h11a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2zM5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />;
 export const IconStar = (p: P) => <Icon {...p} d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z" />;
+export const IconActivity = (p: P) => <Icon {...p} d="M22 12h-4l-3 9L9 3l-3 9H2" />;
+export const IconUsers = (p: P) => <Icon {...p} d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />;
+export const IconBulb = (p: P) => <Icon {...p} d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z" />;
+export const IconTemplate = (p: P) => <Icon {...p} d="M4 4h16v16H4zM4 9h16M9 9v11" />;
+export const IconMore = (p: P) => <Icon {...p} d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth={3} />;
+export const IconSend = (p: P) => <Icon {...p} d="m22 2-7 20-4-9-9-4zM22 2 11 13" />;
+export const IconChart = (p: P) => <Icon {...p} d="M3 3v18h18M8 17v-5M13 17V8M18 17v-9" />;

@@ -53,3 +53,17 @@ export function forgetKey() {
   localStorage.removeItem(KEY);
   sessionStorage.removeItem(KEY);
 }
+
+// ------------------------------------------------------------- dernière visite
+
+const SEEN = 'prospection:vu';
+
+/** Date ISO de la dernière consultation du fil d'activité, par membre. */
+export function loadLastSeen(memberId: string): string | undefined {
+  return read<Record<string, string>>(SEEN)?.[memberId];
+}
+
+export function saveLastSeen(memberId: string, iso = new Date().toISOString()) {
+  const all = read<Record<string, string>>(SEEN) ?? {};
+  localStorage.setItem(SEEN, JSON.stringify({ ...all, [memberId]: iso }));
+}

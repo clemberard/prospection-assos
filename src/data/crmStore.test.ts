@@ -4,7 +4,7 @@ import { FakeGithub } from './github/fakeGithub';
 import { GithubApi } from './github/api';
 import { MemoryKV } from '../lib/kv';
 import { decryptText, deriveKey, encryptText, randomSalt, unlock, WrongPassphraseError, type TeamKey } from '../lib/crypto';
-import { emptyDataset, type Association, type Dataset } from './schema';
+import { SCHEMA_VERSION, emptyDataset, type Association, type Dataset } from './schema';
 import { applyOps, del, patch, put } from './ops';
 
 const T = '2026-12-01T10:00:00.000Z';
@@ -186,7 +186,7 @@ describe('CrmStore', () => {
     await bob.load();
     const newKey = await deriveKey('nouvelle phrase', randomSalt(), 1000);
     await alice.rotateKey(newKey);
-    expect((await remoteData(newKey)).schemaVersion).toBe(1);
+    expect((await remoteData(newKey)).schemaVersion).toBe(SCHEMA_VERSION);
 
     await bob.refresh();
     expect(bob.getStatus().locked).toBe(true);
