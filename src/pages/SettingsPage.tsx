@@ -7,7 +7,8 @@ import { COLLECTIONS } from '../data/schema';
 import { deriveKey, exportKey, randomSalt } from '../lib/crypto';
 import { relativeDay } from '../lib/dates';
 import { useCrm } from '../store/CrmContext';
-import { isKeyRemembered, loadConfig, saveStoredKey } from '../store/session';
+import { isKeyRemembered, loadConfig, saveConfig, saveStoredKey } from '../store/session';
+import { verifyConnection, writeAccessProblem } from '../data/github/api';
 import { Avatar, Banner, Button, Card, Field, PageHeader, SectionTitle } from '../components/ui';
 import { IconEdit, IconTrash } from '../components/Icons';
 
@@ -49,6 +50,31 @@ export function SettingsPage({ onLogout }: { onLogout: () => Promise<void> }) {
       setPassMsg({ tone: 'info', text: 'Phrase de passe changée. Transmets-la à l’équipe par un canal sûr.' });
     } catch (err) {
       setPassMsg({ tone: 'error', text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const [token, setToken] = useState('');
+  const [tokenMsg, setTokenMsg] = useState<{ tone: 'info' | 'error'; text: string }>();
+
+  async function changeToken(e: FormEvent) {
+    e.preventDefault();
+    if (!config) return;
+    setTokenMsg(undefined);
+    setBusy(true);
+    try {
+      const next = { ...config, token: token.trim() };
+      const info = await verifyConnection(next);
+      const problem = writeAccessProblem(info);
+      if (problem) throw new Error(problem);
+      saveConfig({ ...next, login: info.login });
+      // Les modifications en attente sont gardées et envoyées avec le nouveau token.
+      await store.useToken(next.token);
+      setToken('');
+      setTokenMsg({ tone: 'info', text: 'Token mis à jour : tes modifications en attente ont été envoyées.' });
+    } catch (err) {
+      setTokenMsg({ tone: 'error', text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -189,6 +215,28 @@ export function SettingsPage({ onLogout }: { onLogout: () => Promise<void> }) {
             <p className="text-slate-500">
               Chaque modification devient un commit chiffré dans le dépôt : l’historique GitHub sert aussi de sauvegarde. Les données s’actualisent toutes les minutes et à chaque retour sur l’onglet.
             </p>
+          </Card>
+        </section>
+
+        <section>
+          <SectionTitle>Token GitHub</SectionTitle>
+          <Card className="p-4">
+            <form onSubmit={changeToken} className="space-y-3">
+              <p className="text-sm text-slate-600">
+                À remplacer si les enregistrements échouent ou si le token a expiré. Les modifications en attente sur cet appareil sont conservées. Le plus simple :{' '}
+                <a className="font-medium text-brand-700 underline" href="https://github.com/settings/tokens/new?scopes=public_repo&description=Prospection%20associations" target="_blank" rel="noreferrer">
+                  un token classique
+                </a>{' '}
+                avec la portée <code>public_repo</code> (<code>repo</code> si le dépôt est privé).
+              </p>
+              <Field label="Nouveau token">
+                <input type="password" className="field font-mono" value={token} onChange={(e) => setToken(e.target.value)} placeholder="ghp_… ou github_pat_…" autoComplete="off" spellCheck={false} />
+              </Field>
+              {tokenMsg && <Banner tone={tokenMsg.tone}>{tokenMsg.text}</Banner>}
+              <Button type="submit" size="sm" variant="primary" disabled={!token.trim() || busy}>
+                Vérifier et utiliser ce token
+              </Button>
+            </form>
           </Card>
         </section>
 

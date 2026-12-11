@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { GithubApi, verifyConnection } from '../data/github/api';
+import { GithubApi, verifyConnection, writeAccessProblem } from '../data/github/api';
 import { guessRepoFromLocation, parseRepo, type GithubConfig } from '../data/github/config';
 import { createDataFile, fetchDataFile } from '../data/crmStore';
 import { emptyDataset } from '../data/schema';
@@ -78,7 +78,8 @@ export function OnboardingPage({
     if (!parsed) throw new Error('Dépôt invalide : écris « propriétaire/nom-du-dépôt ».');
     const c: GithubConfig = { ...parsed, branch: branch.trim() || 'main', token: token.trim() };
     const info = await verifyConnection(c);
-    if (!info.canWrite) throw new Error(`Le compte ${info.login} n’a pas le droit d’écrire sur ce dépôt. Demande à être ajouté comme collaborateur.`);
+    const problem = writeAccessProblem(info);
+    if (problem) throw new Error(problem);
     const file = await fetchDataFile(new GithubApi(c));
     setConfig({ ...c, login: info.login });
     if (file) {

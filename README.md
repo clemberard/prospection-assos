@@ -67,6 +67,8 @@ Le dépôt peut donc être public, ce qu'exige GitHub Pages gratuit, sans expose
 3. **Tokens** : chacun crée un token.
    - Propriétaire du dépôt ou organisation : [token fine-grained](https://github.com/settings/personal-access-tokens/new), dépôt `prospection-assos` uniquement, permission *Contents : Read and write*.
    - Collaborateur sur le dépôt personnel d'un autre compte : GitHub ne propose parfois pas ce dépôt dans les tokens fine-grained. Utiliser alors un [token classique](https://github.com/settings/tokens/new?scopes=public_repo) avec la portée `public_repo` (`repo` si le dépôt est privé).
+   - À la connexion, l'app vérifie que le **token** peut écrire, pas seulement le compte : un token en lecture seule est refusé avec une explication.
+     Si les enregistrements échouent plus tard (token expiré…), un bandeau rouge l'indique et on colle un nouveau token dans Réglages → Token GitHub, sans perdre les modifications en attente.
 4. Le premier qui ouvre le site choisit la phrase de passe et saisit les prénoms de l'équipe. Les suivants n'ont qu'à la saisir.
 
 ## Développement

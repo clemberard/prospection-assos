@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CrmStore, DATA_PATH, NoDataFileError, createDataFile } from './crmStore';
 import { FakeGithub } from './github/fakeGithub';
-import { GithubApi } from './github/api';
+import { GithubApi, verifyConnection, writeAccessProblem } from './github/api';
 import { MemoryKV } from '../lib/kv';
 import { decryptText, deriveKey, encryptText, randomSalt, unlock, WrongPassphraseError, type TeamKey } from '../lib/crypto';
 import { SCHEMA_VERSION, emptyDataset, type Association, type Dataset } from './schema';
@@ -203,6 +203,34 @@ describe('CrmStore', () => {
     await store.commit([put('associations', asso('a', 'Judo'))]);
     await store.flush();
     expect(store.getStatus().state).toBe('error');
-    expect(store.getStatus().error).toMatch(/permission/);
+    expect(store.getStatus().error).toMatch(/pas les enregistrer/);
+  });
+
+  it('la connexion refuse un token en lecture seule, même si le compte est collaborateur', async () => {
+    gh.tokenCanWrite = false;
+    const info = await verifyConnection(config, gh.fetch);
+    expect(info).toMatchObject({ canWrite: true, tokenCanWrite: false });
+    expect(writeAccessProblem(info)).toMatch(/lecture/);
+    // Le test d'écriture ne touche pas au fichier de données ni à l'historique.
+    expect(gh.commits).toEqual([]);
+
+    gh.tokenCanWrite = true;
+    expect(writeAccessProblem(await verifyConnection(config, gh.fetch))).toBeUndefined();
+  });
+
+  it('changer de token envoie les modifications restées en attente', async () => {
+    await createDataFile(api(), key, emptyDataset());
+    const store = makeStore();
+    await store.load();
+    gh.tokenCanWrite = false;
+    await store.commit([put('associations', asso('a', 'Judo'))]);
+    await store.flush();
+    expect(store.getStatus()).toMatchObject({ state: 'error', pending: 1 });
+
+    gh.tokenCanWrite = true;
+    await store.useToken('ghp_nouveau');
+    expect(store.getStatus()).toMatchObject({ state: 'idle', pending: 0 });
+    expect((await remoteData()).associations.map((a) => a.nom)).toEqual(['Judo']);
+    expect(gh.requests.at(-1)?.method).toBe('PUT');
   });
 });

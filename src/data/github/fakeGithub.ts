@@ -31,6 +31,8 @@ export class FakeGithub {
   readonly largeFiles = new Set<string>();
   repoExists = true;
   canPush = true;
+  /** Le token lui-même peut écrire (false : token en lecture seule sur un compte collaborateur). */
+  tokenCanWrite = true;
 
   /** Écrit un fichier « depuis un autre appareil ». */
   setText(path: string, text: string): void {
@@ -69,6 +71,11 @@ export class FakeGithub {
     if (rest === '') return json({ default_branch: 'main', private: true, permissions: { push: this.canPush } });
     if (rest.startsWith('/branches/')) return rest === '/branches/main' ? json({ name: 'main' }) : json({ message: 'Branch not found' }, 404);
 
+    if (rest === '/git/blobs' && method === 'POST') {
+      if (!this.canPush || !this.tokenCanWrite) return json({ message: 'Resource not accessible by personal access token' }, 403);
+      return json({ sha: this.nextSha() }, 201);
+    }
+
     const contentMatch = /^\/contents\/(.+)$/.exec(rest);
     if (!contentMatch) return json({ message: 'Not Found' }, 404);
     const path = decodeURIComponent(contentMatch[1]!);
@@ -85,7 +92,7 @@ export class FakeGithub {
     }
 
     if (method === 'PUT' && body) {
-      if (!this.canPush) return json({ message: 'Resource not accessible by personal access token' }, 403);
+      if (!this.canPush || !this.tokenCanWrite) return json({ message: 'Resource not accessible by personal access token' }, 403);
       const existing = this.files.get(path);
       if (existing && !body.sha) return json({ message: '"sha" wasn\'t supplied.' }, 422);
       if (existing && body.sha !== existing.sha) return json({ message: `${path} does not match ${body.sha}` }, 409);

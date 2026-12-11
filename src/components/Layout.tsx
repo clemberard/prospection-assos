@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useCrm } from '../store/CrmContext';
 import { bucketTasks } from '../domain/crm';
 import { relativeDay } from '../lib/dates';
@@ -149,6 +149,17 @@ export function Layout() {
         </header>
 
         <main className="mx-auto max-w-6xl px-4 pt-4 pb-28 sm:px-6 lg:px-10 lg:pt-8 lg:pb-12">
+          {/* Un envoi qui échoue doit se voir : sinon on croit avoir enregistré alors que rien ne part. */}
+          {status.state === 'error' && !status.locked && status.error && !pathname.startsWith('/reglages') && (
+            <div role="alert" className="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-800 ring-1 ring-rose-200">
+              <p>
+                <b>{status.pending ? `${status.pending} modification(s) pas encore enregistrée(s).` : 'Erreur de synchronisation.'}</b> {status.error}
+              </p>
+              <Link to="/reglages" className="mt-1 inline-block font-medium underline">
+                Ouvrir les réglages
+              </Link>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>

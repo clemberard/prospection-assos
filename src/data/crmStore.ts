@@ -64,11 +64,13 @@ export async function createDataFile(api: GithubApi, teamKey: TeamKey, data: Dat
  * groupés (un commit pour plusieurs modifications rapprochées).
  */
 export class CrmStore {
-  private readonly api: GithubApi;
+  private api: GithubApi;
+  private config: GithubConfig;
   private readonly kv: KeyValueStore;
   private readonly key: string;
   private readonly author?: string;
   private readonly flushDelay: number;
+  private readonly fetchFn?: typeof fetch;
   private teamKey: TeamKey;
 
   private remote?: Dataset;
@@ -81,6 +83,8 @@ export class CrmStore {
   private readonly listeners = new Set<() => void>();
 
   constructor(config: GithubConfig, teamKey: TeamKey, options: CrmStoreOptions) {
+    this.config = config;
+    this.fetchFn = options.fetchFn;
     this.api = new GithubApi(config, options.fetchFn);
     this.kv = options.kv;
     this.key = storageKey(config);
@@ -256,6 +260,20 @@ export class CrmStore {
       await this.pull();
       this.setStatus({ state: 'idle', error: undefined, lastSync: new Date().toISOString() });
     });
+    if (this.queue.length) await this.flush();
+  }
+
+  /**
+   * Remplace le token GitHub (ex. un token en lecture seule par un token qui
+   * peut écrire), sans perdre les modifications en attente, puis les envoie.
+   */
+  async useToken(token: string): Promise<void> {
+    this.config = { ...this.config, token };
+    await this.enqueue(async () => {
+      this.api = new GithubApi(this.config, this.fetchFn);
+    });
+    this.setStatus({ state: 'idle', error: undefined });
+    await this.refresh();
     if (this.queue.length) await this.flush();
   }
 
